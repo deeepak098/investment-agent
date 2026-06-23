@@ -1,65 +1,121 @@
-import Image from "next/image";
+"use client";
+import { useState } from "react";
 
 export default function Home() {
+  const [company, setCompany] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [report, setReport] = useState(null);
+  const [error, setError] = useState(null);
+
+  const analyze = async () => {
+    if (!company.trim()) return;
+    setLoading(true);
+    setError(null);
+    setReport(null);
+
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ company }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      setReport(data.report);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verdictColor = {
+    INVEST: "bg-green-500",
+    PASS: "bg-red-500",
+    WATCH: "bg-yellow-500",
+  };
+
+  const verdictEmoji = {
+    INVEST: "✅",
+    PASS: "❌",
+    WATCH: "👀",
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-gray-950 text-white p-6">
+      <div className="max-w-3xl mx-auto">
+
+        {/* Header */}
+        <div className="text-center mb-10 mt-8">
+          <h1 className="text-4xl font-bold mb-2">📈 Investment Research Agent</h1>
+          <p className="text-gray-400">AI-powered invest / pass decisions on any company</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        {/* Search Box */}
+        <div className="flex gap-3 mb-8">
+          <input
+            type="text"
+            value={company}
+            onChange={(e) => setCompany(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && analyze()}
+            placeholder="Enter company name (e.g. Zomato, Apple, Reliance...)"
+            className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+          />
+          <button
+            onClick={analyze}
+            disabled={loading}
+            className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-900 disabled:cursor-not-allowed px-6 py-3 rounded-xl font-semibold transition-colors"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {loading ? "Analyzing..." : "Analyze"}
+          </button>
         </div>
-      </main>
-    </div>
+
+        {/* Loading State */}
+        {loading && (
+          <div className="text-center py-16">
+            <div className="text-5xl mb-4 animate-bounce">🔍</div>
+            <p className="text-gray-400 text-lg">Agent is researching {company}...</p>
+            <p className="text-gray-600 text-sm mt-2">Searching the web, analyzing financials, assessing risks...</p>
+          </div>
+        )}
+
+        {/* Error */}
+        {error && (
+          <div className="bg-red-900/40 border border-red-700 rounded-xl p-4 text-red-300">
+            ⚠️ {error}
+          </div>
+        )}
+
+        {/* Report */}
+        {report && (
+          <div className="space-y-4">
+
+            {/* Verdict Card */}
+            <div className={`${verdictColor[report.verdict]} rounded-2xl p-6 text-center`}>
+              <div className="text-6xl mb-2">{verdictEmoji[report.verdict]}</div>
+              <div className="text-3xl font-bold">{report.verdict}</div>
+              <div className="text-lg opacity-90 mt-1">Score: {report.score}</div>
+            </div>
+
+            {/* Report Sections */}
+            {[
+              { title: "🏢 Company Overview", content: report.companyOverview },
+              { title: "💰 Financial Health", content: report.financialHealth },
+              { title: "🏆 Market Position", content: report.marketPosition },
+              { title: "📰 Recent News", content: report.recentNews },
+              { title: "⚠️ Key Risks", content: report.keyRisks },
+              { title: "🧠 Investment Thesis", content: report.investmentThesis },
+            ].map((section) => (
+              <div key={section.title} className="bg-gray-800 rounded-xl p-5 border border-gray-700">
+                <h2 className="font-bold text-lg mb-2">{section.title}</h2>
+                <p className="text-gray-300 leading-relaxed whitespace-pre-wrap">{section.content}</p>
+              </div>
+            ))}
+
+          </div>
+        )}
+
+      </div>
+    </main>
   );
 }
